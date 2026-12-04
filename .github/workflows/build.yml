@@ -1,0 +1,56 @@
+name: بناء نافذة يوتيوب
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: جلب الملفات
+        uses: actions/checkout@v4
+
+      - name: تجهيز جافا
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: تجهيز جرادل
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.5
+
+      - name: فك ضغط المشروع
+        run: |
+          rm -rf work
+          mkdir work
+          unzip -q -o ytwindow-src.zip -d work
+          DIR=$(dirname "$(find work -name settings.gradle.kts | head -1)")
+          echo "SRC=$DIR" >> "$GITHUB_ENV"
+
+      - name: بناء التطبيق
+        working-directory: ${{ env.SRC }}
+        run: gradle assembleRelease --no-daemon --console=plain
+
+      - name: تسمية الملف
+        run: |
+          mkdir -p out
+          cp "$SRC"/app/build/outputs/apk/release/*.apk "out/YTWindow-${{ github.run_number }}.apk"
+
+      - name: رفع نسخة احتياطية
+        uses: actions/upload-artifact@v4
+        with:
+          name: YTWindow-apk
+          path: out/*.apk
+
+      - name: نشر النسخة للتحميل المباشر
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: النسخة ${{ github.run_number }}
+          files: out/*.apk
